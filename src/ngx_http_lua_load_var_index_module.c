@@ -137,7 +137,11 @@ ngx_http_lua_ffi_var_get_by_index(ngx_http_request_t *r, ngx_uint_t index,
         return NGX_ERROR;
     }
 
+#if (NGX_EXT && NGX_CLIENT)
+    if (r->connection->fd == (ngx_socket_t) -1 && !r->connection->stub) {
+#else
     if (r->connection->fd == (ngx_socket_t) -1) {
+#endif
         *err = "API disabled in the current context";
         return NGX_ERROR;
     }
@@ -174,7 +178,11 @@ ngx_http_lua_ffi_var_set_by_index(ngx_http_request_t *r, ngx_uint_t index,
         return NGX_ERROR;
     }
 
+#if (NGX_EXT && NGX_CLIENT)
+    if (r->connection->fd == (ngx_socket_t) -1 && !r->connection->stub) {
+#else
     if (r->connection->fd == (ngx_socket_t) -1) {
+#endif
         *err = "API disabled in the current context";
         return NGX_ERROR;
     }
