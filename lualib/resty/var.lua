@@ -1,3 +1,6 @@
+--
+-- @module resty.var
+
 local ffi = require "ffi"
 local base = require "resty.core.base"
 
@@ -5,6 +8,8 @@ local base = require "resty.core.base"
 local C = ffi.C
 local ffi_new = ffi.new
 local ffi_str = ffi.string
+local ffi_cast = ffi.cast
+local next = next
 local var = ngx.var
 local req = ngx.req
 local type = type
@@ -23,6 +28,7 @@ local NGX_DECLINED = ngx.DECLINED
 
 
 local variable_index = {}
+local bypassed_indexes = {}
 local metatable_patched
 local str_replace_char
 local replace_dashes_lower
@@ -32,6 +38,10 @@ local HTTP_PREFIX = "http_"
 local ngx_lua_ffi_var_get_by_index
 local ngx_lua_ffi_var_set_by_index
 local ngx_lua_ffi_var_load_indexes
+local is_member
+local publish
+
+ffi.cdef[[typedef struct { ngx_str_t key; ngx_str_t value; } ngx_lua_var_pair_t;]]
 
 
 if subsystem == "http" then
@@ -44,11 +54,18 @@ if subsystem == "http" then
         char **err);
 
     unsigned int ngx_http_lua_ffi_var_load_indexes(ngx_str_t **names);
+    int ngx_http_lua_ffi_var_is_member(ngx_http_request_t *r, const char *name,
+        size_t len, char **err);
+    int ngx_http_lua_ffi_var_publish(ngx_http_request_t *r, const char *name,
+        size_t len, const ngx_lua_var_pair_t *fields, size_t n, int replace,
+        char **err);
     ]]
 
     ngx_lua_ffi_var_get_by_index = C.ngx_http_lua_ffi_var_get_by_index
     ngx_lua_ffi_var_set_by_index = C.ngx_http_lua_ffi_var_set_by_index
     ngx_lua_ffi_var_load_indexes = C.ngx_http_lua_ffi_var_load_indexes
+    is_member = C.ngx_http_lua_ffi_var_is_member
+    publish = C.ngx_http_lua_ffi_var_publish
 
     str_replace_char = require("resty.core.utils").str_replace_char
     replace_dashes_lower = function(str)
@@ -65,11 +82,18 @@ elseif subsystem == "stream" then
         char **err);
 
     unsigned int ngx_stream_lua_ffi_var_load_indexes(ngx_str_t **names);
+    int ngx_stream_lua_ffi_var_is_member(ngx_stream_lua_request_t *r, const char *name,
+        size_t len, char **err);
+    int ngx_stream_lua_ffi_var_publish(ngx_stream_lua_request_t *r, const char *name,
+        size_t len, const ngx_lua_var_pair_t *fields, size_t n, int replace,
+        char **err);
     ]]
 
     ngx_lua_ffi_var_get_by_index = C.ngx_stream_lua_ffi_var_get_by_index
     ngx_lua_ffi_var_set_by_index = C.ngx_stream_lua_ffi_var_set_by_index
     ngx_lua_ffi_var_load_indexes = C.ngx_stream_lua_ffi_var_load_indexes
+    is_member = C.ngx_stream_lua_ffi_var_is_member
+    publish = C.ngx_stream_lua_ffi_var_publish
 end
 
 
@@ -116,8 +140,7 @@ local function var_get_by_index(index)
 
     local value_len = get_size_ptr()
 
-    local rc = ngx_lua_ffi_var_get_by_index(r, index, value_ptr,
-                                                        value_len, errmsg)
+    local rc = ngx_lua_ffi_var_get_by_index(r, index, value_ptr, value_len, errmsg)
 
     if rc == NGX_OK then
         local value = ffi_str(value_ptr[0], value_len[0])
@@ -148,11 +171,10 @@ local function var_set_by_index(index, value)
         value_len = #value
     end
 
-    local rc = ngx_lua_ffi_var_set_by_index(r, index, value,
-                                                        value_len, errmsg)
+    local rc = ngx_lua_ffi_var_set_by_index(r, index, value, value_len, errmsg)
 
-    if rc == NGX_OK then
-        return
+    if rc == NGX_OK or rc == NGX_DECLINED then
+        return rc == NGX_OK
     end
 
     assert(rc == NGX_ERROR)
@@ -160,11 +182,21 @@ local function var_set_by_index(index, value)
 end
 
 
+local function bypass_index(name)
+    local index = variable_index[name]
+    if index then
+        bypassed_indexes[name] = index
+        variable_index[name] = nil
+    end
+end
+
+
 local function patch_functions()
     local orig_set_uri_args = req.set_uri_args
 
     req.set_uri_args = function(...)
-        variable_index.args = nil
+        bypass_index("args")
+
         return orig_set_uri_args(...)
     end
 
@@ -173,9 +205,61 @@ local function patch_functions()
     req.set_header = function(name, value)
         local normalized_header = replace_dashes_lower(name)
         normalized_header = HTTP_PREFIX .. normalized_header
-        variable_index[normalized_header] = nil
+        bypass_index(normalized_header)
 
         return orig_set_header(name, value)
+    end
+end
+
+
+local function set_member(name, value)
+    local pair = ffi_new("ngx_lua_var_pair_t[1]")
+    if value ~= nil then
+        value = tostring(value)
+        pair[0].value.data = ffi_cast("unsigned char *", value)
+        pair[0].value.len = #value
+    end
+
+    local rc = publish(get_request(), name, #name, pair, 1, 0, errmsg)
+    if rc == NGX_ERROR then
+        error(ffi_str(errmsg[0]), 2)
+    end
+
+    return rc == NGX_OK
+end
+
+
+local function bind(name, fields)
+    if type(name) ~= "string" or type(fields) ~= "table" then
+        error("expected a prefix name and a table of string fields", 2)
+    end
+
+    local items = {}
+    local n = 0
+    for k, v in next, fields do
+        if type(k) ~= "string" or type(v) ~= "string" then
+            error("variable field names and values must be strings", 2)
+        end
+        items[2 * n + 1] = k
+        items[2 * n + 2] = v
+        n = n + 1
+    end
+
+    local pairs = ffi_new("ngx_lua_var_pair_t[?]", n)
+    for i = 0, n - 1 do
+        local k, v = items[2 * i + 1], items[2 * i + 2]
+        local pair = pairs[i]
+        pair.key.data = ffi_cast("unsigned char *", k)
+        pair.key.len = #k
+        pair.value.data = ffi_cast("unsigned char *", v)
+        pair.value.len = #v
+    end
+
+    local rc = publish(get_request(), name, #name, pairs, n, 1, errmsg)
+    if rc == NGX_DECLINED then
+        error("unknown variable prefix: " .. name, 2)
+    elseif rc ~= NGX_OK then
+        error(ffi_str(errmsg[0]), 2)
     end
 end
 
@@ -208,8 +292,8 @@ local function patch_metatable()
 
     mt.__newindex = function(self, name, value)
         local index = variable_index[name]
-        if index then
-            return var_set_by_index(index, value)
+        if index and var_set_by_index(index, value) then
+            return
         end
 
         return orig_set(self, name, value)
@@ -222,20 +306,48 @@ end
 
 
 local function set_by_name(name, value)
-    local index = assert(variable_index[name], "nginx variable is not indexed")
-    return var_set_by_index(index, value)
+    local index = variable_index[name] or bypassed_indexes[name]
+    if index and var_set_by_index(index, value) then
+        return
+    end
+
+    if type(name) == "string" and set_member(name, value) then
+        return
+    end
+
+    error("nginx variable is not indexed", 2)
 end
 
 
 local function get_by_name(name)
-    local index = assert(variable_index[name], "nginx variable is not indexed")
-    return var_get_by_index(index)
+    local index = variable_index[name]
+    if index then
+        return var_get_by_index(index)
+    end
+
+    if bypassed_indexes[name] then
+        return var[name]
+    end
+
+    if type(name) == "string" then
+        local rc = is_member(get_request(), name, #name, errmsg)
+        if rc == NGX_OK then
+            return var[name]
+        end
+
+        if rc == NGX_ERROR then
+            error(ffi_str(errmsg[0]), 2)
+        end
+    end
+
+    error("nginx variable is not indexed", 2)
 end
 
 
 return {
     patch_metatable = patch_metatable,
     load_indexes = load_indexes,
+    bind = bind,
     set = set_by_name,
     get = get_by_name,
 }

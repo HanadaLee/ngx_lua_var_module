@@ -4,9 +4,8 @@ if [ $HTTP != NO ]; then
 
     ngx_module_type=HTTP
     ngx_module_name=ngx_http_lua_var_module
-    ngx_module_srcs=" \
-                    $ngx_addon_dir/src/ngx_http_lua_var_module.c \
-                    "
+    ngx_module_srcs="$ngx_addon_dir/src/ngx_lua_var_store.c \
+                     $ngx_addon_dir/src/ngx_http_lua_var_module.c"
 
     if [ -z "$NGX_LUA_LOC" ]; then
         ngx_lua_loc="../ngx_lua-*"
@@ -16,17 +15,18 @@ if [ $HTTP != NO ]; then
 
     ngx_module_incs="$ngx_addon_dir/src $ngx_lua_loc/src"
 
-    . auto/module
+    ngx_module_deps="$ngx_addon_dir/src/ngx_http_lua_var_module.h \
+                     $ngx_addon_dir/src/ngx_lua_var_store.h"
 
+    . auto/module
 fi
 
 if [ $STREAM != NO ]; then
 
     ngx_module_type=STREAM
     ngx_module_name=ngx_stream_lua_var_module
-    ngx_module_srcs=" \
-                    $ngx_addon_dir/src/ngx_stream_lua_var_module.c \
-                    "
+    ngx_module_srcs="$ngx_addon_dir/src/ngx_lua_var_store.c \
+                     $ngx_addon_dir/src/ngx_stream_lua_var_module.c"
 
     if [ -z "$NGX_STREAM_LUA_LOC" ]; then
         ngx_stream_lua_loc="../ngx_stream_lua-*"
@@ -36,6 +36,8 @@ if [ $STREAM != NO ]; then
 
     ngx_module_incs="$ngx_addon_dir/src $ngx_stream_lua_loc/src"
 
-    . auto/module
+    ngx_module_deps="$ngx_addon_dir/src/ngx_stream_lua_var_module.h \
+                     $ngx_addon_dir/src/ngx_lua_var_store.h"
 
+    . auto/module
 fi
