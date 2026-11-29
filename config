@@ -1,11 +1,11 @@
-ngx_addon_name=ngx_lua_load_var_index_module
+ngx_addon_name=ngx_lua_var_module
 
 if [ $HTTP != NO ]; then
 
     ngx_module_type=HTTP
-    ngx_module_name=ngx_http_lua_load_var_index_module
+    ngx_module_name=ngx_http_lua_var_module
     ngx_module_srcs=" \
-                    $ngx_addon_dir/src/ngx_http_lua_load_var_index_module.c \
+                    $ngx_addon_dir/src/ngx_http_lua_var_module.c \
                     "
 
     if [ -z "$NGX_LUA_LOC" ]; then
@@ -23,9 +23,9 @@ fi
 if [ $STREAM != NO ]; then
 
     ngx_module_type=STREAM
-    ngx_module_name=ngx_stream_lua_load_var_index_module
+    ngx_module_name=ngx_stream_lua_var_module
     ngx_module_srcs=" \
-                    $ngx_addon_dir/src/ngx_stream_lua_load_var_index_module.c \
+                    $ngx_addon_dir/src/ngx_stream_lua_var_module.c \
                     "
 
     if [ -z "$NGX_STREAM_LUA_LOC" ]; then

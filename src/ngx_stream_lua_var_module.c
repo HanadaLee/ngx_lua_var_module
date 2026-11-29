@@ -17,14 +17,14 @@
  */
 
 
-#include "ngx_stream_lua_load_var_index_module.h"
+#include "ngx_stream_lua_var_module.h"
 
 
 static char *ngx_stream_lua_load_var_index(ngx_conf_t *cf, ngx_command_t *cmd,
     void *conf);
 
 
-static ngx_command_t  ngx_stream_lua_load_var_index_commands[] = {
+static ngx_command_t  ngx_stream_lua_var_commands[] = {
 
     { ngx_string("lua_load_var_index"),
       NGX_STREAM_MAIN_CONF|NGX_STREAM_SRV_CONF|NGX_CONF_TAKE1,
@@ -37,7 +37,7 @@ static ngx_command_t  ngx_stream_lua_load_var_index_commands[] = {
 };
 
 
-static ngx_stream_module_t  ngx_stream_lua_load_var_index_module_ctx = {
+static ngx_stream_module_t  ngx_stream_lua_var_module_ctx = {
     NULL,                                          /* preconfiguration */
     NULL,                                          /* postconfiguration */
 
@@ -49,10 +49,10 @@ static ngx_stream_module_t  ngx_stream_lua_load_var_index_module_ctx = {
 };
 
 
-ngx_module_t  ngx_stream_lua_load_var_index_module = {
+ngx_module_t  ngx_stream_lua_var_module = {
     NGX_MODULE_V1,
-    &ngx_stream_lua_load_var_index_module_ctx,     /* module context */
-    ngx_stream_lua_load_var_index_commands,        /* module directives */
+    &ngx_stream_lua_var_module_ctx,     /* module context */
+    ngx_stream_lua_var_commands,        /* module directives */
     NGX_STREAM_MODULE,                             /* module type */
     NULL,                                          /* init master */
     NULL,                                          /* init module */
@@ -113,10 +113,10 @@ ngx_stream_lua_ffi_var_load_indexes(ngx_str_t **names)
 
     v = cmcf->variables.elts;
 
-    ngx_stream_lua_load_var_index_assert(v != NULL);
+    ngx_stream_lua_var_assert(v != NULL);
 
     for (i = 0; i < cmcf->variables.nelts; i++) {
-        ngx_stream_lua_load_var_index_assert(v[i].index == i);
+        ngx_stream_lua_var_assert(v[i].index == i);
         names[i] = &v[i].name;
     }
 
@@ -185,7 +185,7 @@ ngx_stream_lua_ffi_var_set_by_index(ngx_stream_lua_request_t *r,
 
     cmcf = ngx_stream_get_module_main_conf(s, ngx_stream_core_module);
 
-    ngx_stream_lua_load_var_index_assert(index < cmcf->variables.nelts);
+    ngx_stream_lua_var_assert(index < cmcf->variables.nelts);
 
     v = ((ngx_stream_variable_t *) cmcf->variables.elts) + index;
 
@@ -239,7 +239,7 @@ ngx_stream_lua_ffi_var_set_by_index(ngx_stream_lua_request_t *r,
         return NGX_OK;
     }
 
-    ngx_stream_lua_load_var_index_assert(v->flags & NGX_STREAM_VAR_INDEXED);
+    ngx_stream_lua_var_assert(v->flags & NGX_STREAM_VAR_INDEXED);
 
     vv = &s->variables[index];
 

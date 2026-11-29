@@ -17,22 +17,23 @@
  */
 
 
-#ifndef _NGX_HTTP_LUA_LOAD_VAR_INDEX_MODULE_H_INCLUDED_
-#define _NGX_HTTP_LUA_LOAD_VAR_INDEX_MODULE_H_INCLUDED_
+#ifndef _NGX_STREAM_LUA_VAR_MODULE_H_INCLUDED_
+#define _NGX_STREAM_LUA_VAR_MODULE_H_INCLUDED_
 
 
 #include <ngx_config.h>
 #include <ngx_core.h>
-#include <ngx_http.h>
+#include <ngx_stream.h>
+#include "ngx_stream_lua_request.h"
 
 
 #ifdef NGX_LUA_USE_ASSERT
 #include <assert.h>
-#   define ngx_http_lua_load_var_index_assert(a)  assert(a)
+#   define ngx_stream_lua_var_assert(a)  assert(a)
 #else
-#   define ngx_http_lua_load_var_index_assert(a)
+#   define ngx_stream_lua_var_assert(a)
 #endif
 
 
 
-#endif /* _NGX_HTTP_LUA_LOAD_VAR_INDEX_MODULE_H_INCLUDED_ */
+#endif /* _NGX_STREAM_LUA_VAR_MODULE_H_INCLUDED_ */

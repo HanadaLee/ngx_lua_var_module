@@ -1,6 +1,6 @@
 Name
 ====
-ngx_http_lua_load_var_index_module
+ngx_http_lua_var_module
 
 
 Table of Contents
@@ -30,7 +30,7 @@ This module can be installed just like any ordinary Nginx C module, using the
 `--add-module` configuration option:
 
 ```shell
-./configure --add-module=/path/to/ngx_lua_load_var_index_module \
+./configure --add-module=/path/to/ngx_lua_var_module \
             ...
 
 ```

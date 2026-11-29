@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   test:
-    if: github.repository == 'HanadaLee/ngx_lua_load_var_index_module'
+    if: github.repository == 'HanadaLee/ngx_lua_var_module'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:

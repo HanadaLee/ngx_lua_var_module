@@ -17,14 +17,14 @@
  */
 
 
-#include "ngx_http_lua_load_var_index_module.h"
+#include "ngx_http_lua_var_module.h"
 
 
 static char *ngx_http_lua_load_var_index(ngx_conf_t *cf, ngx_command_t *cmd,
     void *conf);
 
 
-static ngx_command_t  ngx_http_lua_load_var_index_commands[] = {
+static ngx_command_t  ngx_http_lua_var_commands[] = {
 
     { ngx_string("lua_load_var_index"),
       NGX_HTTP_MAIN_CONF|NGX_HTTP_SRV_CONF|NGX_HTTP_LOC_CONF|NGX_CONF_TAKE1,
@@ -37,7 +37,7 @@ static ngx_command_t  ngx_http_lua_load_var_index_commands[] = {
 };
 
 
-static ngx_http_module_t  ngx_http_lua_load_var_index_module_ctx = {
+static ngx_http_module_t  ngx_http_lua_var_module_ctx = {
     NULL,                                          /* preconfiguration */
     NULL,                                          /* postconfiguration */
 
@@ -52,10 +52,10 @@ static ngx_http_module_t  ngx_http_lua_load_var_index_module_ctx = {
 };
 
 
-ngx_module_t  ngx_http_lua_load_var_index_module = {
+ngx_module_t  ngx_http_lua_var_module = {
     NGX_MODULE_V1,
-    &ngx_http_lua_load_var_index_module_ctx,       /* module context */
-    ngx_http_lua_load_var_index_commands,          /* module directives */
+    &ngx_http_lua_var_module_ctx,       /* module context */
+    ngx_http_lua_var_commands,          /* module directives */
     NGX_HTTP_MODULE,                               /* module type */
     NULL,                                          /* init master */
     NULL,                                          /* init module */
@@ -115,10 +115,10 @@ ngx_http_lua_ffi_var_load_indexes(ngx_str_t **names)
 
     v = cmcf->variables.elts;
 
-    ngx_http_lua_load_var_index_assert(v != NULL);
+    ngx_http_lua_var_assert(v != NULL);
 
     for (i = 0; i < cmcf->variables.nelts; i++) {
-        ngx_http_lua_load_var_index_assert(v[i].index == i);
+        ngx_http_lua_var_assert(v[i].index == i);
         names[i] = &v[i].name;
     }
 
@@ -189,7 +189,7 @@ ngx_http_lua_ffi_var_set_by_index(ngx_http_request_t *r, ngx_uint_t index,
 
     cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
 
-    ngx_http_lua_load_var_index_assert(index < cmcf->variables.nelts);
+    ngx_http_lua_var_assert(index < cmcf->variables.nelts);
 
     v = ((ngx_http_variable_t *) cmcf->variables.elts) + index;
 
@@ -243,7 +243,7 @@ ngx_http_lua_ffi_var_set_by_index(ngx_http_request_t *r, ngx_uint_t index,
         return NGX_OK;
     }
 
-    ngx_http_lua_load_var_index_assert(v->flags & NGX_HTTP_VAR_INDEXED);
+    ngx_http_lua_var_assert(v->flags & NGX_HTTP_VAR_INDEXED);
 
     vv = &r->variables[index];
 
